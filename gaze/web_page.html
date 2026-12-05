@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAZE console</title>
+<!-- Served by gaze/web.py on the rig's hotspot. Self-contained on purpose:
+     a phone on the hotspot has no internet, so nothing here may load from
+     anywhere else. -->
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --ink: #16181d; --mute: #646b78;
+    --line: #dde0e6; --accent: #2457d6; --ok: #137a3a; --warn: #a15c00;
+    --bad: #b3261e; --chip: #eceff4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101215; --card: #1a1d22; --ink: #e8eaee; --mute: #98a0ad;
+      --line: #2c3038; --accent: #7aa2ff; --ok: #5fd08a; --warn: #f0b35a;
+      --bad: #ff8a80; --chip: #262a31;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--card);
+           border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; justify-content: space-between;
+         padding: 10px 16px 4px; }
+  .top b { letter-spacing: .08em; }
+  .top small { color: var(--mute); }
+  nav { display: flex; }
+  nav button { flex: 1; border: 0; background: none; color: var(--mute);
+               padding: 10px 0; font: inherit; font-weight: 600;
+               border-bottom: 3px solid transparent; }
+  nav button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  main { max-width: 720px; margin: 0 auto; padding: 12px 16px 48px; }
+  .card { background: var(--card); border: 1px solid var(--line);
+          border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+       color: var(--mute); margin: 0 0 8px; }
+  .big { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 3px 10px;
+          font-size: 13px; }
+  .chip.ok { color: var(--ok); } .chip.warn { color: var(--warn); }
+  .chip.bad { color: #fff; background: var(--bad); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+          gap: 10px; }
+  .kv small { display: block; color: var(--mute); font-size: 12px; }
+  .kv span { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .muted { color: var(--mute); }
+  .warnline { color: var(--warn); font-weight: 600; margin: 4px 0; }
+  .err { color: var(--bad); font-weight: 600; }
+  button.btn, a.btn { display: inline-block; border: 1px solid var(--line);
+       background: var(--chip); color: var(--ink); border-radius: 10px;
+       padding: 9px 14px; font: inherit; font-weight: 600;
+       text-decoration: none; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { color: var(--bad); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .run { display: block; width: 100%; text-align: left; border: 1px solid var(--line);
+         background: var(--card); color: var(--ink); border-radius: 12px;
+         padding: 12px 14px; margin-bottom: 8px; font: inherit; cursor: pointer; }
+  .run .stem { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+               color: var(--mute); word-break: break-all; }
+  label { display: block; font-size: 13px; color: var(--mute); margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; padding: 9px 10px; border-radius: 8px;
+       border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+       font: inherit; }
+  textarea { min-height: 70px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  img.cam { display: block; width: 100%; border-radius: 8px; background: #000; }
+  .camwrap { position: relative; margin-top: 10px; }
+  .cambar { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 10px;
+            display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px;
+            background: rgba(0, 0, 0, .55); color: #fff; border-radius: 0 0 8px 8px; }
+  .camalert { position: absolute; left: 0; right: 0; top: 0; padding: 5px 10px;
+              background: var(--bad); color: #fff; font-weight: 700;
+              border-radius: 8px 8px 0 0; }
+  .camwrap.full { position: fixed; inset: 0; z-index: 10; margin: 0;
+                  background: #000; display: flex; align-items: center; }
+  .camwrap.full img.cam { height: 100%; object-fit: contain; border-radius: 0; }
+  .camwrap.full .cambar, .camwrap.full .camalert { border-radius: 0; font-size: 15px; }
+  .mark { display: grid; grid-template-columns: 74px 1fr; gap: 8px;
+          align-items: center; margin: 6px 0; }
+  .files div { display: flex; justify-content: space-between; font-size: 13px;
+               padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  #login, #boot { max-width: 340px; margin: 18vh auto 0; padding: 0 16px; }
+  #login input { font-size: 28px; text-align: center; letter-spacing: .3em; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Shown until the script has asked the console who this is: without it a
+     script that fails, or a phone that has left the hotspot, is a blank
+     page with nothing to report (the first phone, 2026-10-28). -->
+<div id="boot">
+  <div class="card">
+    <h2>GAZE console</h2>
+    <p id="bootMsg">Reaching the rig&hellip;</p>
+    <p class="muted">If this stays, check that the phone is still on the
+      rig's Wi-Fi (not the home one) and that mobile data is off.</p>
+    <noscript><p class="err">This page needs JavaScript.</p></noscript>
+  </div>
+</div>
+<script>
+// Before the page's own script, and ES5, so that an error there (an old
+// browser, say) shows up here instead of as an empty page.
+window.onerror = function (msg) {
+  var el = document.getElementById("bootMsg");
+  if (el) { el.className = "err"; el.textContent = "The page failed in this browser: " + msg; }
+};
+</script>
+
+<div id="login" class="hide">
+  <div class="card">
+    <h2>GAZE console</h2>
+    <p class="muted">Type the PIN shown on the rig's panel
+      (menu &rarr; Web).</p>
+    <form id="loginForm">
+      <input id="pin" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="6" placeholder="------" required>
+      <p id="loginErr" class="err"></p>
+      <button class="btn primary" style="width:100%">Open</button>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <div class="top"><b>GAZE</b><small id="clockNote"></small></div>
+    <nav>
+      <button data-tab="live" class="on">Live</button>
+      <button data-tab="runs">Runs</button>
+      <button data-tab="rig">Rig</button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-live"><div id="liveCam"></div><div id="liveState"></div></section>
+    <section id="tab-runs" class="hide"></section>
+    <section id="tab-rig" class="hide"></section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const PHASES = {"": "-", phase1: "Phase 1 (parked)", phase2: "Phase 2 (driving)",
+                rehearsal: "Rehearsal (dry run)", bench: "Bench / test"};
+const LIGHTS = {"": "-", day: "Day", night: "Night"};
+
+function dur(s) {
+  if (s == null) return "-";
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0");
+}
+function mb(b) { return b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB"; }
+function offsetWords(sec) {
+  const a = Math.abs(sec);
+  if (a < 5) return "Pi clock matches this phone";
+  const h = Math.floor(a / 3600), m = Math.floor(a % 3600 / 60), s = Math.round(a % 60);
+  const t = (h ? h + " h " : "") + (h || m ? m + " min " : "") + s + " s";
+  return "Pi clock is " + t + (sec > 0 ? " behind" : " ahead of") + " this phone";
+}
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: "POST",
+    headers: {"Content-Type": "application/json", "X-Gaze": "1"},
+    body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  if (r.status === 401) { showLogin(); throw new Error("PIN needed"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+
+// --- login --------------------------------------------------------------
+function bootDone() {
+  const b = $("#boot"); if (b) b.remove();
+}
+function showLogin() {
+  bootDone();
+  $("#app").classList.add("hide"); $("#login").classList.remove("hide");
+  $("#pin").focus();
+}
+$("#loginForm").onsubmit = async e => {
+  e.preventDefault();
+  $("#loginErr").textContent = "";
+  try {
+    await api("/api/login", {pin: $("#pin").value});
+    $("#login").classList.add("hide"); start();
+  } catch (err) { $("#loginErr").textContent = err.message; }
+};
+
+// --- tabs ---------------------------------------------------------------
+let tab = "live", liveTimer = null, camOn = false;
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
+function go(t) {
+  tab = t;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  for (const n of ["live", "runs", "rig"]) $("#tab-" + n).classList.toggle("hide", n !== t);
+  if (t !== "live") setCam(false, false);
+  else if (camWanted() && $("#cam")) setCam(true, false);
+  clearInterval(liveTimer); liveTimer = null;
+  if (t === "live") { live(); liveTimer = setInterval(live, 1000); }
+  if (t === "runs") runs();
+  if (t === "rig") rig();
+}
+
+// --- live ---------------------------------------------------------------
+let clockOffset = null;   // seconds, phone minus Pi
+function noteClock(piMs, sentAt) {
+  const now = Date.now();
+  clockOffset = ((sentAt + now) / 2 - piMs) / 1000;
+  $("#clockNote").textContent = offsetWords(clockOffset);
+}
+// Whether the researcher left the camera on, for this tab only: it comes
+// back after a reload or a visit to Runs, and is gone with the tab.
+function camWanted() {
+  try { return sessionStorage.getItem("gazeCam") === "1"; } catch (e) { return false; }
+}
+function setCam(on, remember = true) {
+  camOn = on; staleTicks = 0;
+  if (remember) try { sessionStorage.setItem("gazeCam", on ? "1" : ""); } catch (e) {}
+  const img = $("#cam");
+  if (!img) return;
+  // Removing the src closes the stream, and with no viewer the monitor
+  // stops drawing the HUD.
+  img.src = on ? "/live.mjpg?t=" + Date.now() : "";
+  $("#camWrap").classList.toggle("hide", !on);
+  $("#fullBtn").classList.toggle("hide", !on);
+  if (!on) setFull(false);
+  $("#camBtn").textContent = on ? "Hide camera" : "Show camera";
+}
+function setFull(on) {
+  // A class first, since iPhones give full screen to videos only; the
+  // browser's own full screen on top where there is one.
+  const w = $("#camWrap"); if (!w) return;
+  w.classList.toggle("full", on);
+  try {
+    if (on && w.requestFullscreen) w.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (e) {}
+}
+document.addEventListener("fullscreenchange", () => {
+  const w = $("#camWrap");
+  if (w && !document.fullscreenElement) w.classList.remove("full");
+});
+function camCard(frames) {
+  // Built only when whether the picture is allowed changes, so the button
+  // and a running stream survive the once-a-second refresh of the rest.
+  const el = $("#liveCam");
+  const want = frames === null ? "" : frames ? "1" : "0";
+  if (el.dataset.frames === want) return;
+  el.dataset.frames = want; setCam(false, false);
+  el.innerHTML = frames === null ? "" : `<div class="card"><h2>Camera</h2>
+    ${frames ? `<div class="row">
+        <button id="camBtn" class="btn">Show camera</button>
+        <button id="fullBtn" class="btn hide">Full screen</button></div>
+      <div id="camWrap" class="camwrap hide">
+        <img id="cam" class="cam" alt="the driver, live, with the monitor's HUD">
+        <div id="camAlert" class="camalert hide"></div>
+        <div id="camBar" class="cambar"></div>
+      </div>
+      <p class="muted">The driver's face, live, for watching the drive. Nothing
+      is stored. While it is open the monitor spends frame time on the
+      picture, and the run records how long. In full screen, tap the
+      picture to come back.</p>`
+    : `<p class="muted">Off. The monitor sends no picture unless it runs
+       with <code>--web-frames</code> (the authors' call, &sect;3.6.5).</p>`}</div>`;
+  if (!frames) return;
+  $("#camBtn").onclick = () => setCam(!camOn);
+  $("#fullBtn").onclick = () => setFull(true);
+  $("#camWrap").onclick = () => { if ($("#camWrap").classList.contains("full")) setFull(false); };
+  // A dropped stream (the monitor restarting, a Wi-Fi blip) comes back by
+  // itself while the camera is meant to be on.
+  $("#cam").onerror = () => setTimeout(reconnect, 2000);
+  if (camWanted()) setCam(true, false);
+}
+let staleTicks = 0;
+function reconnect() {
+  const img = $("#cam");
+  if (camOn && img) img.src = "/live.mjpg?t=" + Date.now();
+}
+function camStatus(s) {
+  // The strip over the picture: what a researcher watching the drive needs
+  // without scrolling to the cards below.
+  const bar = $("#camBar"); if (!bar) return;
+  bar.innerHTML = [
+    s.face ? s.zone + (s.on_road ? "" : " (off road)") : "no face",
+    s.moving ? "moving" : "stopped " + dur(s.stopped_s),
+    (s.fps || 0).toFixed(0) + " fps",
+    s.cue ? s.cue + " " + dur(s.cue_ago_s) + " ago" : null,
+  ].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join("");
+  const dets = s.detections || [];
+  $("#camAlert").textContent = dets.join(" · ");
+  $("#camAlert").classList.toggle("hide", !dets.length);
+  // MJPEG in an <img> can stall without an error event; the monitor's own
+  // viewer count says whether this picture is still being sent.
+  if (camOn && !s.viewers) { if (++staleTicks >= 3) { staleTicks = 0; reconnect(); } }
+  else staleTicks = 0;
+}
+async function live() {
+  const el = $("#liveState");
+  let j; const sent = Date.now();
+  try { j = await api("/api/live"); } catch (e) { return; }
+  noteClock(j.pi_ms, sent);
+  if (!j.running) {
+    camCard(null);
+    el.innerHTML = `<div class="card"><h2>Monitor</h2>
+      <div class="big">Not running</div>
+      <p class="muted">The monitor has stopped (menu SHUTDOWN, or it is
+      restarting). Its files are complete: see Runs.</p></div>`;
+    return;
+  }
+  const s = j.status;
+  camCard(!!s.frames);
+  camStatus(s);
+  const dets = (s.detections || []).map(d => `<span class="chip bad">${esc(d)}</span>`).join("");
+  const flags = [
+    s.moving ? ["Moving", "ok"] : ["Stopped " + dur(s.stopped_s), "warn"],
+    s.face ? ["Face found", "ok"] : ["No face", "warn"],
+    s.calibrated ? ["Calibrated", ""] : ["Not calibrated", "warn"],
+    s.buzzer_muted ? ["Buzzer MUTED", "warn"] : null,
+    s.standstill === false ? ["IMU rest OFF", "warn"] : null,
+    s.ir ? ["IR " + s.ir, ""] : null,
+    s.menu_open ? ["Menu open", "warn"] : null,
+  ].filter(Boolean).map(([t, c]) => `<span class="chip ${c}">${esc(t)}</span>`).join("");
+  const c = s.counts || {};
+  const html = `
+    <div class="card">
+      <h2>Gaze</h2>
+      <div class="big" style="color:var(${s.face ? (s.on_road ? "--ok" : "--warn") : "--mute"})">
+        ${esc(s.face ? s.zone : "no face")}</div>
+      <div class="muted">${s.face ? (s.on_road ? "on the road" : "OFF the road") +
+        (s.top_prob != null ? " &middot; " + Math.round(s.top_prob * 100) + "%" : "") : "&nbsp;"}</div>
+      <div class="row">${flags}</div>
+      ${dets ? `<div class="row">${dets}</div>` : ""}
+      ${s.panel ? `<p>Panel: <b>${esc(s.panel)}</b></p>` : ""}
+      ${s.cue ? `<p class="muted">Last sound: <b>${esc(s.cue)}</b> ${dur(s.cue_ago_s)} ago</p>` : ""}
+    </div>
+    <div class="card">
+      <h2>Run</h2>
+      <div class="grid">
+        <div class="kv"><small>Elapsed</small><span>${dur(s.t_s)}</span></div>
+        <div class="kv"><small>Frame rate</small><span>${(s.fps || 0).toFixed(1)} fps</span></div>
+        <div class="kv"><small>PERCLOS</small><span>${((s.perclos || 0) * 100).toFixed(1)}%</span></div>
+        <div class="kv"><small>MARKs</small><span>${s.marks ?? 0}</span></div>
+        <div class="kv"><small>Off-road alerts</small><span>${c.off_road ?? 0}</span></div>
+        <div class="kv"><small>Eyes closed</small><span>${c.long_closure ?? 0}</span></div>
+        <div class="kv"><small>Yawns</small><span>${c.yawn ?? 0}</span></div>
+        <div class="kv"><small>Blinks</small><span>${c.blink ?? 0}</span></div>
+      </div>
+      <p class="muted" style="word-break:break-all">${s.run ? "Writing " + esc(s.run) : "No run file (--metrics-json not set)"}</p>
+    </div>`;
+  el.innerHTML = html;
+}
+
+// --- runs ---------------------------------------------------------------
+async function runs() {
+  const el = $("#tab-runs");
+  el.innerHTML = `<p class="muted">Loading&hellip;</p>`;
+  let j;
+  try { j = await api("/api/runs"); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (!j.runs.length) { el.innerHTML = `<div class="card"><p class="muted">No runs in this folder.</p></div>`; return; }
+  el.innerHTML = `
+    <div class="card"><h2>${j.runs.length} runs</h2>
+      <a class="btn primary" href="/dl/all.zip" download>Download all (zip)</a>
+      <p class="muted">Copy them off before archiving. Archive moves a run
+      out of this list on the Pi; nothing is ever deleted from here.</p></div>
+    ${j.runs.map(r => {
+      const L = r.labels || {};
+      const who = [L.participant, PHASES[L.phase || ""] !== "-" ? PHASES[L.phase] : "", LIGHTS[L.light || ""] !== "-" ? LIGHTS[L.light] : ""].filter(Boolean).join(" · ");
+      return `<button class="run" data-stem="${esc(r.stem)}">
+        <div><b>${esc(r.started ? r.started.replace("T", " ").slice(0, 16) : r.stem)}</b>
+          &nbsp;${r.recording ? '<span class="chip bad">RECORDING</span>' : ""}
+          ${L.downloaded_iso ? '<span class="chip ok">downloaded</span>' : ""}</div>
+        <div>${who ? esc(who) : '<span class="muted">not labelled</span>'}
+          &middot; ${dur(r.duration_s)} &middot; ${r.marks} MARK${r.marks === 1 ? "" : "s"} &middot; ${mb(r.bytes)}</div>
+        ${(r.warnings || []).map(w => `<div class="warnline">${esc(w)}</div>`).join("")}
+        <div class="stem">${esc(r.stem)}</div></button>`;
+    }).join("")}`;
+  el.querySelectorAll(".run").forEach(b => b.onclick = () => runDetail(b.dataset.stem));
+}
+
+async function runDetail(stem) {
+  const el = $("#tab-runs");
+  let r;
+  try { r = await api("/api/runs/" + encodeURIComponent(stem)); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const L = r.labels || {}, M = L.marks || {};
+  const opts = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === (v || "") ? "selected" : ""}>${esc(t)}</option>`).join("");
+  const se = r.session_events || {}, cues = r.cues || {};
+  el.innerHTML = `
+    <p><button class="btn" id="back">&larr; All runs</button></p>
+    <div class="card">
+      <h2>Run</h2>
+      <div class="stem" style="font-family:ui-monospace,monospace;word-break:break-all">${esc(r.stem)}</div>
+      ${r.recording ? '<p><span class="chip bad">RECORDING</span> still being written: end it with the menu\'s SHUTDOWN before copying it off for good.</p>' : ""}
+      ${(r.warnings || []).map(w => `<p class="warnline">${esc(w)}</p>`).join("")}
+      ${r.unreadable ? '<p class="err">The metrics JSON could not be read.</p>' : ""}
+      <div class="grid" style="margin-top:8px">
+        <div class="kv"><small>Started (Pi clock)</small><span>${esc((r.started || "-").replace("T", " ").slice(0, 19))}</span></div>
+        <div class="kv"><small>Length</small><span>${dur(r.duration_s)}</span></div>
+        <div class="kv"><small>Face found</small><span>${r.face_pct ?? "-"}%</span></div>
+        <div class="kv"><small>Frame rate</small><span>${r.fps ?? "-"} fps</span></div>
+        <div class="kv"><small>Ended by</small><span>${esc(r.end_cause || (r.recording ? "-" : "?"))}</span></div>
+        <div class="kv"><small>Throttled</small><span>${esc(r.throttled ?? "-")}</span></div>
+        <div class="kv"><small>Off-road</small><span>${se.off_road ?? "-"}</span></div>
+        <div class="kv"><small>Eyes closed</small><span>${se.long_closure ?? "-"}</span></div>
+        <div class="kv"><small>Sounds</small><span>${Object.values(cues).reduce((a, b) => a + b, 0)}</span></div>
+      </div>
+    </div>
+    <form class="card" id="labels">
+      <h2>Labels</h2>
+      <div class="two">
+        <div><label>Participant code</label><input name="participant" value="${esc(L.participant)}" placeholder="P03" autocapitalize="characters"></div>
+        <div><label>Phase</label><select name="phase">${opts(PHASES, L.phase)}</select></div>
+        <div><label>Light</label><select name="light">${opts(LIGHTS, L.light)}</select></div>
+        <div><label>Vehicle</label><input name="vehicle" value="${esc(L.vehicle)}" placeholder="van, shuttle..."></div>
+      </div>
+      <label>Tester</label><input name="tester" value="${esc(L.tester)}">
+      <label>Notes</label><textarea name="notes">${esc(L.notes)}</textarea>
+      ${r.marks.length ? `<label>What each MARK was</label>` +
+        r.marks.map(m => `<div class="mark"><span><b>MARK ${esc(m.n)}</b><br><small class="muted">${dur(parseFloat(m.t_s))}</small></span>
+          <input data-mark="${esc(m.n)}" value="${esc(M[m.n])}" placeholder="what happened"></div>`).join("")
+        : `<p class="muted">No MARK presses in this run yet.</p>`}
+      <p class="muted">Saving also records this phone's clock against the
+      Pi's${L.clock_offset_s ? `: last saved ${esc(offsetWords(parseFloat(L.clock_offset_s)))}` : ""}.</p>
+      <button class="btn primary">Save labels</button> <span id="saved" class="muted"></span>
+    </form>
+    <div class="card">
+      <h2>Files</h2>
+      <div class="files">${r.files.map(f => `<div><span>${esc(f.name.slice(r.stem.length))}</span><span class="muted">${mb(f.bytes)}</span></div>`).join("")}</div>
+      <p class="row">
+        <a class="btn primary" href="/dl/${encodeURIComponent(r.stem)}.zip" download>Download zip</a>
+        <button class="btn danger" id="archive" ${r.recording ? "disabled" : ""}>Archive</button>
+      </p>
+      <p id="archiveMsg" class="muted">${L.downloaded_iso ? "Downloaded " + esc(L.downloaded_iso.replace("T", " ").slice(0, 16)) + " (Pi clock)." : "Not downloaded from here yet."}</p>
+    </div>`;
+  $("#back").onclick = runs;
+  $("#labels").onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), body = {marks: {}};
+    for (const k of ["participant", "phase", "light", "vehicle", "tester", "notes"]) body[k] = f.get(k) || "";
+    e.target.querySelectorAll("[data-mark]").forEach(i => body.marks[i.dataset.mark] = i.value);
+    body.phone_ms = Date.now();
+    try { await api("/api/runs/" + encodeURIComponent(stem) + "/labels", body);
+          $("#saved").textContent = "Saved.";
+          setTimeout(() => runDetail(stem), 600);
+    } catch (err) { $("#saved").textContent = err.message; }
+  };
+  $("#archive").onclick = async () => {
+    if (!L.downloaded_iso && !confirm("This run has not been downloaded from here. Archive it anyway?")) return;
+    if (!confirm("Move this run's files to the archive folder on the Pi?")) return;
+    try { await api("/api/runs/" + encodeURIComponent(stem) + "/archive", {}); runs(); }
+    catch (err) { $("#archiveMsg").textContent = err.message; }
+  };
+}
+
+// --- rig ----------------------------------------------------------------
+async function rig() {
+  const el = $("#tab-rig");
+  let j; const sent = Date.now();
+  try { j = await api("/api/rig"); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  noteClock(j.pi_ms, sent);
+  const thr = j.throttled == null ? "-" : j.throttled;
+  el.innerHTML = `
+    <div class="card"><h2>Clock</h2>
+      <div class="big" style="font-size:22px">${esc(offsetWords(clockOffset))}</div>
+      <p class="muted">Pi: ${esc(j.pi_iso.replace("T", " ").slice(0, 19))}<br>
+      Phone: ${esc(new Date().toLocaleString())}</p>
+      <p class="muted">With no RTC cell the Pi starts from the last time it
+      saved, so run names carry its clock. Saving a run's labels records this
+      offset next to it. Do not set the clock under a running monitor.</p></div>
+    <div class="card"><h2>Power and heat</h2>
+      <div class="grid">
+        <div class="kv"><small>Throttled</small><span>${esc(thr)}</span></div>
+        <div class="kv"><small>CPU</small><span>${j.cpu_temp_c ?? "-"} &deg;C</span></div>
+        <div class="kv"><small>Up</small><span>${dur(j.uptime_s)}</span></div>
+        <div class="kv"><small>Card free</small><span>${j.disk ? j.disk.free_gb + " GB" : "-"}</span></div>
+      </div>
+      ${thr === "0x0" ? '<p class="muted">0x0: no under-voltage or throttling since boot.</p>' :
+        (j.throttled_means || []).map(w => `<p class="warnline">${esc(w)}</p>`).join("")}
+      <p class="muted">Bits 16-19 stay set until the next boot.</p></div>
+    <div class="card"><h2>This console</h2>
+      <p class="muted">Runs: ${esc(j.runs_dir)}<br>Archive: ${esc(j.archive_dir)}</p>
+      <button class="btn danger" id="off" ${j.can_turn_off ? "" : "disabled"}>Turn the console off</button>
+      <p class="muted">Also from the rig: menu &rarr; Web &rarr; hold. If the
+      console raised the hotspot, this takes it down too and the phone
+      disconnects.</p></div>`;
+  $("#off").onclick = async () => {
+    if (!confirm("Turn the web console off?")) return;
+    try { await api("/api/off", {}); } catch (e) {}
+    document.body.innerHTML = '<main><div class="card"><div class="big">Off</div><p class="muted">Turn it back on from the rig: menu &rarr; Web &rarr; hold.</p></div></main>';
+  };
+}
+
+// --- start --------------------------------------------------------------
+async function start() {
+  bootDone();
+  $("#app").classList.remove("hide");
+  go("live");
+}
+(async () => {
+  const say = (text, cls) => {
+    const m = $("#bootMsg"); if (m) { m.textContent = text; m.className = cls || ""; }
+  };
+  const slow = setTimeout(() => say("Still waiting for the rig at " + location.host + "..."), 6000);
+  let r;
+  try { r = await fetch("/api/me", {cache: "no-store"}); }
+  catch (e) { say("Can't reach the console: " + e.message, "err"); return; }
+  finally { clearTimeout(slow); }
+  if (r.ok) start(); else showLogin();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Deployment deps for the benchmark on 64-bit Raspberry Pi OS (aarch64).
+# Read tools/pi/README.md before using this -- the versions differ from
+# the repo's requirements.txt on purpose, and that difference has to be
+# disclosed alongside any number this produces.
+#
+# mediapipe 0.10.32 (what the laptop runs) ships no Linux ARM wheel at
+# all: macOS arm64, Linux x86_64, Windows x86_64 only. The 1.0.x line is
+# the first with a manylinux_2_28_aarch64 build, so the Pi necessarily
+# runs a different landmarker build than the training machine.
+mediapipe>=1.0.1
+
+# aarch64 wheels exist from well before this; 1.29+ requires Python 3.11+.
+onnxruntime>=1.18
+
+numpy>=2.0,<3
+
+# No opencv line on purpose: mediapipe depends on opencv-contrib-python
+# and pip will pull it. Adding opencv-python(-headless) here as well
+# installs a second, conflicting cv2 into the same environment.

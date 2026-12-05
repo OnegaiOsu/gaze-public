@@ -1,0 +1,90 @@
+# GAZE driver monitor -- start at boot, headless, with physical controls.
+#
+# Install (from the repo on the Pi):
+#
+#     sudo cp tools/pi/gaze.service /etc/systemd/system/gaze.service
+#     sudo cp tools/pi/gaze.env     /etc/default/gaze
+#     sudo systemctl daemon-reload
+#     sudo systemctl enable --now gaze.service
+#
+# Watch it:   journalctl -u gaze -f
+# Stop it:    sudo systemctl stop gaze
+# Off boot:   sudo systemctl disable gaze
+#
+# Change the options: edit /etc/default/gaze, then "sudo systemctl restart
+# gaze". No daemon-reload -- this file does not change.
+#
+# Paths assume the user "thesis" and the repo at /home/thesis/gaze. Change
+# User, WorkingDirectory and ExecStart together if that is not true.
+
+[Unit]
+Description=GAZE driver fatigue and distraction monitor
+# The camera and the I2C bus are udev-provided, not network. Waiting for
+# the network would only delay a rig that is offline by design.
+After=multi-user.target
+Wants=multi-user.target
+
+# These live in [Unit], not [Service] -- systemd ignores them with only a
+# log line if they are misplaced, so the rate limit silently would not
+# exist. If it crashes five times in a minute it is not going to fix
+# itself, and a restart loop on a camera or I2C fault buries the real
+# error under thousands of identical lines. Stop and leave it readable.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=thesis
+Group=thesis
+WorkingDirectory=/home/thesis/gaze
+
+# --no-display because there is no screen, which is also precisely why
+# --buttons matters: with no keyboard and no window, the four GPIO
+# buttons (calibrate, reset, menu with shutdown in it, mark) are the
+# entire user interface. The rest is the rig as wired on 2026-10-22: the
+# IR LEDs (on after 3 s without a face), the IMU's standstill rest, and
+# the CSI camera, which is mounted upside down.
+# --metrics-json leaves the run's JSON and CSVs in runs/pilot/; the
+# trailing slash makes it a folder, one stamped set per start.
+#
+# The options live in a variable so that changing them needs a restart
+# rather than an edit to this file and a daemon-reload. These two lines
+# are read in order, so /etc/default/gaze overrides the default below,
+# and the leading "-" means the service still starts if that file was
+# never installed.
+#
+# $GAZE_ARGS is deliberately unbraced: systemd word-splits $VAR into
+# separate arguments and passes ${VAR} as one. Braces here would hand
+# python a single argument containing every flag at once.
+#
+# The quotes below are required and the asymmetry is real: Environment=
+# takes SPACE-SEPARATED assignments, so an unquoted value ends at the
+# first space and every later flag is discarded as an invalid assignment
+# -- with a log line, not an error. EnvironmentFile= instead takes the
+# whole rest of the line, so /etc/default/gaze needs no quotes.
+Environment="GAZE_ARGS=--no-display --buttons --buzzer --oled --ir --imu --camera-rotate 180 --metrics-json runs/pilot/ --driver-crop --web --web-frames --standstill-vibration-g 0.03 --standstill-rotation-dps 1.5"
+EnvironmentFile=-/etc/default/gaze
+ExecStart=/home/thesis/gaze/.venv-pi/bin/python -m gaze.live $GAZE_ARGS
+
+# Crash recovery: a camera or I2C fault that kills the process comes back
+# in RestartSec. Nothing else asks for a relaunch any more -- the RESTART
+# button, which only worked by exiting into this line, was dropped on
+# 2026-09-30.
+Restart=always
+RestartSec=3
+
+# SHUTDOWN in the button menu exits 42. Without this systemd would dutifully
+# relaunch the app while the machine is powering down, which both wastes
+# the shutdown and makes the journal confusing to read afterwards.
+RestartPreventExitStatus=42
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gaze
+
+# Unbuffered, or a crash takes the last and most interesting lines of
+# output with it.
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

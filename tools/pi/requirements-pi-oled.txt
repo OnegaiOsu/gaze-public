@@ -1,0 +1,19 @@
+# Optional deps for the 1-inch I2C status panel (gaze/oled.py).
+#
+# Deliberately NOT in requirements-pi.txt. Nothing here is needed to
+# reproduce a benchmark or to run the pipeline -- if this install fails,
+# the measurement path must still stand up. setup_pi.sh installs it as a
+# separate, non-fatal step (skip with NO_OLED=1).
+#
+# luma.oled drives SH1106 / SSD1306 / SSD1309 over I2C and knows the
+# SH1106's 132-column RAM offset, which is the difference between a
+# correct picture and one shifted two pixels with wrap-around.
+#
+# It pulls luma.core, which pulls pillow (aarch64 wheels exist), smbus2,
+# cbor2 and deprecated. No RPi.GPIO is needed on this path: GPIO is only
+# used for SPI reset lines, and this panel is I2C.
+luma.oled>=3.12
+
+# Named explicitly so --only-binary=:all: fails loudly here rather than
+# silently trying to build the imaging stack on the board.
+pillow>=10.1

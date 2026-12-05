@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.venv-pi/
+venv/
+
+# Data that must never be committed: datasets, footage, caches, run logs
+Dataset/
+data_cache/
+*.mp4
+*.avi
+*.mov
+*.mkv
+runs/pilot/
+*.labels.csv
+*.events.csv
+*.motion.csv
+*.gaze.csv
+
+# Secrets and local settings
+.env
+*.pem
+*.key
+wifi

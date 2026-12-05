@@ -1,0 +1,253 @@
+{
+  "version": "v3.1",
+  "test_acc": 0.7838186311378532,
+  "test_macro_f1": 0.7796326365269313,
+  "test_binary_acc": 0.9128612872031804,
+  "test_scope": "gC, sessions calibrated on their first 50 front rows, those rows not scored",
+  "seed_saved": 0,
+  "seeds": [
+    {
+      "acc": 0.7838186311378532,
+      "macro_f1": 0.7796326365269313,
+      "binary_acc": 0.9128612872031804,
+      "missed_off_road": 0.08832717977847203,
+      "false_off_road": 0.08641548565502938,
+      "n": 9307,
+      "binary_acc_all_test_rows": 0.918381411834203,
+      "seed": 0
+    },
+    {
+      "acc": 0.7787686687439561,
+      "macro_f1": 0.7772485924388753,
+      "binary_acc": 0.9108198130439454,
+      "missed_off_road": 0.09457540471456972,
+      "false_off_road": 0.0858969927410992,
+      "n": 9307,
+      "binary_acc_all_test_rows": 0.9168061435463227,
+      "seed": 1
+    },
+    {
+      "acc": 0.7708176641237778,
+      "macro_f1": 0.7683994748777933,
+      "binary_acc": 0.9058772966584291,
+      "missed_off_road": 0.10224368077250781,
+      "false_off_road": 0.08918078119599032,
+      "n": 9307,
+      "binary_acc_all_test_rows": 0.9121787929506744,
+      "seed": 2
+    },
+    {
+      "acc": 0.7715697861824433,
+      "macro_f1": 0.7689570731207028,
+      "binary_acc": 0.90598474266681,
+      "missed_off_road": 0.09429139449020164,
+      "false_off_road": 0.09384721742136191,
+      "n": 9307,
+      "binary_acc_all_test_rows": 0.912474155754652,
+      "seed": 3
+    },
+    {
+      "acc": 0.7768346405931019,
+      "macro_f1": 0.7734339595854343,
+      "binary_acc": 0.9029762544321478,
+      "missed_off_road": 0.09627946606077818,
+      "false_off_road": 0.09747666781887314,
+      "n": 9307,
+      "binary_acc_all_test_rows": 0.909815890518854,
+      "seed": 4
+    }
+  ],
+  "summary_over_seeds": {
+    "binary_acc": {
+      "mean": 0.9077038788009025,
+      "sd": 0.004029583451724347,
+      "min": 0.9029762544321478,
+      "max": 0.9128612872031804
+    },
+    "acc": {
+      "mean": 0.7763618781562265,
+      "sd": 0.005369398593108475,
+      "min": 0.7708176641237778,
+      "max": 0.7838186311378532
+    },
+    "macro_f1": {
+      "mean": 0.7735343473099473,
+      "sd": 0.004957650145104048,
+      "min": 0.7683994748777933,
+      "max": 0.7796326365269313
+    },
+    "missed_off_road": {
+      "mean": 0.09514342516330587,
+      "sd": 0.004980311819582556,
+      "min": 0.08832717977847203,
+      "max": 0.10224368077250781
+    },
+    "false_off_road": {
+      "mean": 0.0905634289664708,
+      "sd": 0.004986705166351023,
+      "min": 0.0858969927410992,
+      "max": 0.09747666781887314
+    },
+    "seeds_at_or_above_h1": 5
+  },
+  "confusion_matrix_seed_saved": [
+    [
+      1163,
+      193,
+      20,
+      0,
+      1,
+      0,
+      0,
+      0,
+      34
+    ],
+    [
+      32,
+      704,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    [
+      28,
+      2,
+      1017,
+      6,
+      28,
+      6,
+      15,
+      7,
+      142
+    ],
+    [
+      0,
+      0,
+      52,
+      790,
+      319,
+      61,
+      0,
+      8,
+      0
+    ],
+    [
+      0,
+      4,
+      19,
+      84,
+      434,
+      430,
+      18,
+      24,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      18,
+      79,
+      731,
+      21,
+      32,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      38,
+      7,
+      166,
+      510,
+      11,
+      0
+    ],
+    [
+      0,
+      1,
+      8,
+      1,
+      13,
+      25,
+      0,
+      886,
+      28
+    ],
+    [
+      0,
+      0,
+      19,
+      0,
+      0,
+      1,
+      1,
+      7,
+      1060
+    ]
+  ],
+  "recipe": {
+    "epochs": 12,
+    "schedule_epochs": 40,
+    "class_weights": false,
+    "dropout": 0.4,
+    "weight_decay": 0.001,
+    "label_smoothing": 0.1,
+    "primary_share": 0.1,
+    "session_cal_frames": 50
+  },
+  "n_train": 27124,
+  "n_train_primary": 2714,
+  "primary_subjects": [
+    "P01"
+  ],
+  "train_subjects_dmd": [
+    "gA_1",
+    "gA_2",
+    "gA_3",
+    "gA_4",
+    "gA_5",
+    "gB_10",
+    "gB_6",
+    "gB_7",
+    "gB_8",
+    "gB_9"
+  ],
+  "n_test": 10157,
+  "n_test_scored": 9307,
+  "n_params": 7881,
+  "in_dim": 48,
+  "on_road_zones": [
+    "center_mirror",
+    "front",
+    "front_right",
+    "left_mirror",
+    "right_mirror"
+  ],
+  "blendshape_names": [
+    "eyeLookInLeft",
+    "eyeLookOutLeft",
+    "eyeLookUpLeft",
+    "eyeLookDownLeft",
+    "eyeLookInRight",
+    "eyeLookOutRight",
+    "eyeLookUpRight",
+    "eyeLookDownRight",
+    "eyeBlinkLeft",
+    "eyeBlinkRight",
+    "eyeSquintLeft",
+    "eyeSquintRight",
+    "browDownLeft",
+    "browDownRight"
+  ],
+  "features_npz": "gaze_features_v3_1.npz",
+  "calib_reference": "models/gaze_class_means.npz front row",
+  "train_seconds_all_seeds": 12.91,
+  "train_device": "NVIDIA GeForce RTX 5070 Ti",
+  "torch_version": "2.11.0+cu128"
+}
